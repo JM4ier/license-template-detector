@@ -1,20 +1,23 @@
-pub fn find_unsubstituted_license_parameter(file_contents: &str) -> Option<&str> {
+pub fn find_unsubstituted_license_parameter(mut contents: &str) -> Option<&str> {
     // slightly more complicated code than iterating over all forbidden strings
     // and doing str.contains() in order to not do 70 scans over the file.
-    for mut line in file_contents.lines() {
-        while let Some(begin_idx) = line.find(|c| c == '<' || c == '[') {
-            let potential_template = &line[begin_idx..];
-            let opening_char = potential_template.chars().next().unwrap();
-            let closing_char = if opening_char == '<' { '>' } else { ']' };
+    while let Some(begin_idx) = contents.find(|c| c == '<' || c == '[') {
+        let potential_template = &contents[begin_idx..];
+        let opening_char = potential_template.chars().next().unwrap();
+        let closing_char = if opening_char == '<' { '>' } else { ']' };
 
-            line = &line[begin_idx + 1..];
+        contents = &contents[begin_idx + 1..];
 
-            if let Some(end_idx) = potential_template.find(closing_char) {
-                let potential_template = &potential_template[..end_idx + 1];
-                for forbidden in FORBIDDEN_STRINGS {
-                    if &potential_template[1..potential_template.len() - 1] == *forbidden {
-                        return Some(potential_template);
-                    }
+        if let Some(end_idx) = potential_template.find(closing_char) {
+            let potential_parameter = &potential_template[..end_idx + 1];
+            // fast path: do not check against list if this is a very long string
+            if potential_parameter.len() > 100 {
+                continue;
+            }
+
+            for forbidden in FORBIDDEN_STRINGS {
+                if &potential_parameter[1..potential_parameter.len() - 1] == *forbidden {
+                    return Some(potential_parameter);
                 }
             }
         }
